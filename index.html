@@ -100,6 +100,17 @@
   .chip:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .mode-row{ margin-bottom:22px; }
 
+  .buffer-bar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--accent-soft); border:1px solid var(--accent);
+    border-radius:var(--radius-md); padding:12px 14px; margin-bottom:16px;
+  }
+  .buffer-bar-text{ display:flex; flex-direction:column; gap:2px; }
+  .buffer-bar-title{ font-size:13px; font-weight:700; color:var(--text-primary); }
+  .buffer-bar-sub{ font-size:11px; color:var(--text-muted); }
+  .buffer-bar .mini-stepper{ flex:none; }
+  .buffer-bar .mini-val{ font-weight:700; color:var(--accent); }
+
   /* ---- Time stepper ---- */
   .time-card{
     background:rgba(120,160,255,0.05); border:1px solid var(--line);
@@ -323,7 +334,7 @@
   </header>
 
   <div class="switch-row" id="profileSwitch">
-    <button class="chip active" data-profile="daughter">🌙 딸</button>
+    <button class="chip active" data-profile="daughter">🌙 아이</button>
     <button class="chip" data-profile="wife">🌙 성인</button>
   </div>
 
@@ -331,6 +342,18 @@
     <button class="chip active" data-mode="fromWake">기상시간</button>
     <button class="chip" data-mode="fromBed">취침시간</button>
     <button class="chip" data-mode="liveCheck">지금 확인</button>
+  </div>
+
+  <div class="buffer-bar">
+    <div class="buffer-bar-text">
+      <span class="buffer-bar-title">잠드는 데 걸리는 시간</span>
+      <span class="buffer-bar-sub">계산할 때 이 시간만큼 더해요</span>
+    </div>
+    <div class="mini-stepper">
+      <button class="tp-btn" data-action="fall-down">▼</button>
+      <span class="mini-val" id="fallAsleepVal">15분</span>
+      <button class="tp-btn" data-action="fall-up">▲</button>
+    </div>
   </div>
 
   <div class="time-card" id="mainTimeCard">
@@ -428,15 +451,6 @@
       </div>
     </div>
 
-    <div class="setting-block">
-      <span class="setting-label">잠드는 데 걸리는 시간</span>
-      <div class="mini-stepper">
-        <button class="tp-btn" data-action="fall-down">▼</button>
-        <span class="mini-val" id="fallAsleepVal">15분</span>
-        <button class="tp-btn" data-action="fall-up">▲</button>
-      </div>
-    </div>
-
     <div class="reset-row">
       <button class="reset-btn" id="resetSettingsBtn">설정만 기본값으로</button>
       <button class="reset-btn danger" id="resetFeedbackBtn">아침 기록 전체 삭제</button>
@@ -467,7 +481,7 @@
 
   const PROFILE_DEFAULTS = {
     daughter: {
-      name:'딸', ageNote:'초등학생(만 6~13세)은 하루 9~11시간 수면이 권장돼요.',
+      name:'아이', ageNote:'초등학생(만 6~13세)은 하루 9~11시간 수면이 권장돼요.',
       defaultWake:{h:7,m:30}, defaultBed:{h:21,m:0},
       defaultPreferredHours:10, hourRangeMin:8, hourRangeMax:12,
       defaultCycleLen:90, defaultFallAsleep:15
@@ -679,8 +693,8 @@
       resultsEl.classList.remove('hidden');
       liveResultsEl.classList.add('hidden');
     } else {
-      inputLabel.textContent = '몇 시에 잠들었나요?';
-      tpHintEl.textContent = '지금 자고 있다면, 실제로 잠든 시각을 넣어주세요';
+      inputLabel.textContent = '몇 시에 눕혔나요? (재운 시각)';
+      tpHintEl.textContent = `실제로 잠든 시각이 아니라 눕힌 시각이에요. "잠드는 데 걸리는 시간" 설정(${settings ? settings.fallAsleep : 15}분)을 더해서 계산해요`;
       state.hour24 = def.defaultBed.h; state.minute = def.defaultBed.m;
       state.deadlineHour24 = def.defaultWake.h; state.deadlineMinute = def.defaultWake.m;
       renderDeadlineDisplay();
@@ -904,7 +918,9 @@
 
   function calculateLiveCheck(){
     const cycleLen = settings.cycleLen;
-    const bedMin = state.hour24*60 + state.minute;
+    const fallAsleep = settings.fallAsleep;
+    const layDownMin = state.hour24*60 + state.minute;
+    const bedMin = layDownMin + fallAsleep; // actual sleep-onset time, after the fall-asleep buffer
     const deadlineMin = state.deadlineHour24*60 + state.deadlineMinute;
     const now = new Date();
     const nowMin = now.getHours()*60 + now.getMinutes();
@@ -931,8 +947,8 @@
     }
 
     const eh = Math.floor(elapsedNow/60), em = elapsedNow % 60;
-    liveElapsedEl.textContent = `취침 후 ${eh}시간 ${em}분 경과`;
-    liveCycleInfoEl.textContent = `${cycleNumber}번째 사이클 진행 중 · 사이클 길이 ${cycleLen}분 기준`;
+    liveElapsedEl.textContent = `실제로 잠든 시각(추정) ${fmtTime(bedMin)} · 그 후 ${eh}시간 ${em}분 경과`;
+    liveCycleInfoEl.textContent = `${cycleNumber}번째 사이클 진행 중 · 사이클 길이 ${cycleLen}분, 잠드는 시간 ${fallAsleep}분 반영`;
 
     liveSafeWindowsEl.innerHTML = '';
     liveWakePlanEl.innerHTML = '';
